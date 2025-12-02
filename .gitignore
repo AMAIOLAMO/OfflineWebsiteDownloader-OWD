@@ -1,2 +1,4 @@
 venv/
+config.ini
+web_scraper.log
 

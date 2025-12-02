@@ -8,10 +8,10 @@ import website_downloader.website_downloader as webd
 import os
 import os.path
 import glob
+import typing
 
 import webbrowser
 
-from tkinter import simpledialog
 from tkinter import filedialog
 from pathlib import Path
 
@@ -26,9 +26,30 @@ LOGO_PATH = os.path.join(
     os.getcwd(), "owm_icon.png"
 )
 
-# class Site:
-#     def __init__(self, path):
-#         self.path = path
+class SiteWidget:
+    abs_path: str
+    btn: ctk.CTkButton
+
+    def __init__(self, root, file_path: str) -> None:
+        self.abs_path: str = os.path.abspath(file_path)
+
+        parent_dir = os.path.dirname(self.abs_path)
+        parent_dir_basename = os.path.basename(parent_dir)
+        base_name = os.path.basename(self.abs_path)
+    
+        self.btn = ctk.CTkButton(
+            root, text=os.path.join(parent_dir_basename, base_name), fg_color="transparent",
+            command=lambda: webbrowser.open(self.abs_path)
+        )
+    
+    def pack(self, pady = None) -> None:
+        pady = pady if pady else 0
+
+        self.btn.pack(pady=pady)
+
+    
+    def forget(self) -> None:
+        self.btn.pack_forget()
 
 
 class ConfigManager:
@@ -37,7 +58,7 @@ class ConfigManager:
 
     # loads or initializes a config
     def load_or_init(self, path: str):
-        if os.path.exists(path) == False:
+        if os.path.exists(path) is False:
             self.__parser["DEFAULT"] = {
                 "save_dir": os.getcwd()
             }
@@ -61,7 +82,7 @@ class ConfigManager:
 
 
 class App(ctk.CTk):
-    def __init__(self, save_dir):
+    def __init__(self, save_dir) -> None:
         super().__init__()
 
         self.config_path = os.path.join(os.getcwd(), "config.ini")
@@ -124,12 +145,12 @@ class App(ctk.CTk):
         self.tabview.tab(MANAGE_TAB_ID).grid_columnconfigure(2, weight=1)
         self.tabview.tab(MANAGE_TAB_ID).grid_rowconfigure(0, weight=1)
 
-        self.website_list = ctk.CTkScrollableFrame(
+        self.website_list_frame = ctk.CTkScrollableFrame(
             self.tabview.tab(MANAGE_TAB_ID),
             label_text = "website list"
         )
 
-        self.website_list.grid(row=0, column=0, columnspan=3, padx=(20, 0), pady=(20, 0), sticky="nsew")
+        self.website_list_frame.grid(row=0, column=0, columnspan=3, padx=(20, 0), pady=(20, 0), sticky="nsew")
 
         self.update_website_list()
             
@@ -149,12 +170,12 @@ class App(ctk.CTk):
 
 
 
-    def on_scaling_change(self, new_scaling: str):
+    def on_scaling_change(self, new_scaling: str) -> None:
         new_scalingf = int(new_scaling.replace("%", "")) / 100
         ctk.set_widget_scaling(new_scalingf)
 
 
-    def on_save_website(self):
+    def on_save_website(self) -> None:
         raw_entry = self.download_entry_txtvar.get()
 
         if not validators.url(raw_entry):
@@ -184,7 +205,7 @@ class App(ctk.CTk):
         self.update_website_list()
 
 
-    def on_change_save_dir_btn(self):
+    def on_change_save_dir_btn(self) -> None:
         options = {
             "initialdir": "./",
             "title": "Select Save Directory",
@@ -205,31 +226,22 @@ class App(ctk.CTk):
         self.save_dir_tbox.configure(state="disabled")
         self.update_website_list()
 
-    def save_config(self):
+    def save_config(self) -> None:
         print("Writing config to path...")
         self.config.write(self.config_path)
         print("Finished.")
 
 
-    def update_website_list(self):
-        for btn in self.website_list:
-            btn.pack_forget()
+    def update_website_list(self) -> None:
+        for site_widget in self.website_list:
+            site_widget.forget()
 
         self.website_list.clear()
 
-        for file in glob.glob(os.path.join(self.config.save_dir, "*/index.htm*")):
-            abs_path = os.path.abspath(file)
-
-            parent_dir = os.path.dirname(abs_path)
-            parent_dir_basename = os.path.basename(parent_dir)
-            base_name = os.path.basename(abs_path)
-
-            btn = ctk.CTkButton(
-                self.website_list, text=os.path.join(parent_dir_basename, base_name), fg_color="transparent",
-                command=lambda: webbrowser.open(abs_path)
-            )
-            btn.pack(pady=5)
-            self.website_list.append(btn)
+        for file in glob.glob(os.path.join(self.config.save_dir, "**/index.htm*"), recursive = True):
+            site_widget = SiteWidget(self.website_list_frame, file)
+            site_widget.pack(pady=5)
+            self.website_list.append(site_widget)
 
 
 if __name__ == "__main__":
