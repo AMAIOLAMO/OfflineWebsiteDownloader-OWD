@@ -1,4 +1,5 @@
 venv/
 config.ini
 web_scraper.log
-
+__pycache__
+site.db
